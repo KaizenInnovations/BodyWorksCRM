@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kaizen Body Works CRM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+        }
+
+        .brand-green {
+            background-color: #00BF63;
+        }
+
+        .brand-green-text {
+            color: #00BF63;
+        }
+        
+        .brand-green-hover:hover {
+            background-color: #00A055;
+        }
+
+        .brand-green-border {
+            border-color: #00BF63;
+        }
+        
+        .glow-effect {
+            box-shadow: 0 0 15px rgba(0, 191, 99, 0.3);
+        }
+
+        .text-glow {
+            text-shadow: 0 0 8px rgba(0, 191, 99, 0.5);
+        }
+
+        /* Custom scrollbar for the Kanban board */
+        .kanban-container::-webkit-scrollbar {
+            height: 12px;
+        }
+
+        .kanban-container::-webkit-scrollbar-track {
+            background: #1a1a1a;
+            border-radius: 10px;
+        }
+
+        .kanban-container::-webkit-scrollbar-thumb {
+            background-color: #00BF63;
+            border-radius: 10px;
+            border: 3px solid #1a1a1a;
+        }
+
+        .kanban-column::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .kanban-column::-webkit-scrollbar-track {
+            background: #2a2a2a;
+            border-radius: 10px;
+        }
+        
+        .kanban-column::-webkit-scrollbar-thumb {
+            background-color: #00BF63;
+            border-radius: 10px;
+            border: 2px solid #2a2a2a;
+        }
+
+        /* Drag and Drop styles */
+        .kanban-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .kanban-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(0, 191, 99, 0.2);
+        }
+        .kanban-card.dragging {
+            opacity: 0.5;
+            transform: rotate(3deg);
+        }
+        .drag-over {
+            background-color: rgba(0, 191, 99, 0.1);
+            border: 2px dashed #00BF63;
+        }
+    </style>
+</head>
+<body class="bg-black text-gray-200">
+
+    <!-- App Container -->
+    <div id="app" class="flex flex-col h-screen overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-gray-900/50 backdrop-blur-sm border-b border-gray-800 p-4 shadow-lg flex justify-between items-center z-10">
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold text-glow">
+                    <span class="brand-green-text">KAIZEN</span> BODY WORKS
+                </h1>
+                <p class="text-xs text-gray-400">CLIENT EMPIRE COMMAND CENTER</p>
+            </div>
+            <div class="flex items-center space-x-2 md:space-x-4">
+                <button id="customizeFunnelBtn" class="text-gray-400 hover:text-white transition-colors"><i class="fas fa-edit mr-1"></i><span class="hidden md:inline"> Customize Funnels</span></button>
+                <button id="addClientBtn" class="brand-green brand-green-hover text-black px-3 py-2 md:px-4 rounded-lg text-sm md:text-base font-bold transition-all duration-300 transform hover:scale-105 glow-effect">
+                    <i class="fas fa-plus mr-1"></i> Add Contact
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow flex flex-col overflow-hidden p-4 md:p-6">
+            <!-- Funnel Toggles -->
+            <div class="mb-4 flex justify-center border-b border-gray-800">
+                <button id="prospectsToggle" class="px-4 py-2 text-lg font-semibold border-b-2 brand-green-border brand-green-text transition-colors">Prospects</button>
+                <button id="clientsToggle" class="px-4 py-2 text-lg font-semibold border-b-2 border-transparent text-gray-500 hover:text-white transition-colors">Clients</button>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="loading" class="flex-grow flex items-center justify-center">
+                <i class="fas fa-spinner fa-spin text-brand-green text-4xl"></i>
+            </div>
+
+            <!-- Kanban Boards Container -->
+            <div id="kanban-boards" class="hidden flex-grow overflow-hidden">
+                <!-- Prospects Funnel -->
+                <div id="prospectsFunnel" class="kanban-container flex-grow overflow-x-auto overflow-y-hidden pb-4">
+                    <div id="prospectsBoard" class="flex space-x-4 h-full">
+                        <!-- Columns will be dynamically inserted here -->
+                    </div>
+                </div>
+
+                <!-- Clients Funnel -->
+                <div id="clientsFunnel" class="kanban-container hidden flex-grow overflow-x-auto overflow-y-hidden pb-4">
+                    <div id="clientsBoard" class="flex space-x-4 h-full">
+                        <!-- Columns will be dynamically inserted here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add/Edit Client Modal -->
+    <div id="clientModal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-900 rounded-lg shadow-2xl p-6 w-11/12 md:w-1/2 lg:w-1/3 border border-gray-800 transform transition-all scale-95 opacity-0">
+            <h2 id="modalTitle" class="text-2xl font-bold mb-4 text-glow brand-green-text">Add New Contact</h2>
+            <form id="clientForm">
+                <input type="hidden" id="clientId">
+                <input type="hidden" id="currentFunnel" value="prospects">
+                <div class="mb-4">
+                    <label for="clientName" class="block text-sm font-medium text-gray-400">Full Name</label>
+                    <input type="text" id="clientName" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white" required>
+                </div>
+                <div class="mb-4">
+                    <label for="clientEmail" class="block text-sm font-medium text-gray-400">Email</label>
+                    <input type="email" id="clientEmail" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white">
+                </div>
+                 <div class="mb-4">
+                    <label for="clientPhone" class="block text-sm font-medium text-gray-400">Phone</label>
+                    <input type="tel" id="clientPhone" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white">
+                </div>
+                <div class="mb-4">
+                    <label for="clientPackage" class="block text-sm font-medium text-gray-400">Package/Goal</label>
+                    <input type="text" id="clientPackage" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white">
+                </div>
+                <div class="mb-4">
+                    <label for="dealValue" class="block text-sm font-medium text-gray-400">Potential Deal Value ($)</label>
+                    <input type="number" id="dealValue" placeholder="e.g., 520" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white">
+                </div>
+                <div class="mb-4">
+                    <label for="clientNotes" class="block text-sm font-medium text-gray-400">Notes</label>
+                    <textarea id="clientNotes" rows="3" class="mt-1 block w-full bg-gray-800 border-gray-700 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white"></textarea>
+                </div>
+                <div class="flex justify-end space-x-4">
+                    <button type="button" id="closeModal" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-bold transition-colors">Cancel</button>
+                    <button type="button" id="deleteClient" class="hidden bg-red-800 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-bold transition-colors">Delete</button>
+                    <button type="submit" class="brand-green brand-green-hover text-black px-4 py-2 rounded-lg font-bold transition-colors">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Customize Funnel Modal -->
+    <div id="customizeModal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-900 rounded-lg shadow-2xl p-6 w-11/12 md:w-1/2 lg:w-2/5 border border-gray-800 transform transition-all scale-95 opacity-0">
+            <h2 class="text-2xl font-bold mb-4 text-glow brand-green-text">Customize Funnels</h2>
+            <div id="customizeFunnelContent">
+                <!-- Content will be generated here -->
+            </div>
+            <div class="flex justify-end mt-6">
+                <button type="button" id="closeCustomizeModal" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-bold transition-colors">Done</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, query, orderBy, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL VARS & CONFIG ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kaizen-crm-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        let db, auth, userId, unsubscribeProspects, unsubscribeClients;
+
+        const state = {
+            activeFunnel: 'prospects',
+            prospects: {
+                columns: [],
+                cards: {}
+            },
+            clients: {
+                columns: [],
+                cards: {}
+            },
+            draggedCardId: null,
+        };
+
+        const defaultFunnels = {
+            prospects: {
+                columns: ['New Lead', 'Contacted', 'Needs Analysis', 'Proposal Sent', 'Negotiation', 'Closed - Won'],
+                cards: {}
+            },
+            clients: {
+                columns: ['Onboarding', 'Initial Assessment', 'Program Active', 'Monthly Check-in', 'Renewal/Upsell'],
+                cards: {}
+            }
+        }
+        
+        // --- UI ELEMENTS ---
+        const prospectsToggle = document.getElementById('prospectsToggle');
+        const clientsToggle = document.getElementById('clientsToggle');
+        const prospectsFunnelDiv = document.getElementById('prospectsFunnel');
+        const clientsFunnelDiv = document.getElementById('clientsFunnel');
+        const addClientBtn = document.getElementById('addClientBtn');
+        const clientModal = document.getElementById('clientModal');
+        const closeModalBtn = document.getElementById('closeModal');
+        const clientForm = document.getElementById('clientForm');
+        const modalTitle = document.getElementById('modalTitle');
+        const deleteClientBtn = document.getElementById('deleteClient');
+        const customizeFunnelBtn = document.getElementById('customizeFunnelBtn');
+        const customizeModal = document.getElementById('customizeModal');
+        const closeCustomizeModalBtn = document.getElementById('closeCustomizeModal');
+        const loadingSpinner = document.getElementById('loading');
+        const kanbanBoardsContainer = document.getElementById('kanban-boards');
+
+
+        // --- FIREBASE INITIALIZATION & AUTH ---
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                console.error("Firebase config is missing.");
+                alert("This app requires Firebase configuration to work.");
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                await setPersistence(auth, browserLocalPersistence);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log("User is signed in with UID:", userId);
+                        await loadData();
+                    } else {
+                        console.log("No user signed in, attempting to sign in...");
+                        await (initialAuthToken ? signInWithCustomToken(auth, initialAuthToken) : signInAnonymously(auth));
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                alert("Could not connect to the database. Your work will not be saved.");
+            }
+        }
+        
+        // --- DATA HANDLING (FIRESTORE) ---
+        async function loadData() {
+            if (!userId) return;
+            
+            loadingSpinner.style.display = 'flex';
+            kanbanBoardsContainer.style.display = 'none';
+
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/crmData/data`);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                state.prospects = data.prospects || defaultFunnels.prospects;
+                state.clients = data.clients || defaultFunnels.clients;
+            } else {
+                // First time user, set up default funnels
+                state.prospects = defaultFunnels.prospects;
+                state.clients = defaultFunnels.clients;
+                await setDoc(docRef, { prospects: state.prospects, clients: state.clients });
+            }
+            
+            renderAll();
+            loadingSpinner.style.display = 'none';
+            kanbanBoardsContainer.style.display = 'flex';
+            
+            setupRealtimeListeners();
+        }
+
+        function setupRealtimeListeners() {
+            if (unsubscribeProspects) unsubscribeProspects();
+            if (unsubscribeClients) unsubscribeClients();
+
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/crmData/data`);
+            onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()){
+                    const data = docSnap.data();
+                    state.prospects = data.prospects || defaultFunnels.prospects;
+                    state.clients = data.clients || defaultFunnels.clients;
+                    renderAll();
+                }
+            });
+        }
+        
+        async function saveData() {
+            if (!userId) return;
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/crmData/data`);
+            await setDoc(docRef, {
+                prospects: state.prospects,
+                clients: state.clients
+            });
+        }
+
+
+        // --- RENDER FUNCTIONS ---
+        function renderAll() {
+            renderBoard('prospects', document.getElementById('prospectsBoard'));
+            renderBoard('clients', document.getElementById('clientsBoard'));
+            attachEventListeners();
+        }
+
+        function renderBoard(funnelKey, boardElement) {
+            boardElement.innerHTML = '';
+            const funnelData = state[funnelKey];
+
+            funnelData.columns.forEach((columnName, index) => {
+                const columnEl = document.createElement('div');
+                columnEl.className = 'kanban-column bg-gray-900 rounded-lg p-3 w-72 md:w-80 flex-shrink-0 flex flex-col h-full';
+                columnEl.dataset.columnName = columnName;
+                columnEl.dataset.funnel = funnelKey;
+                columnEl.dataset.columnIndex = index;
+
+                const columnCards = Object.values(funnelData.cards).filter(c => c.column === columnName);
+                const columnTotal = funnelKey === 'prospects' ? columnCards.reduce((sum, card) => sum + (Number(card.dealValue) || 0), 0) : 0;
+
+                columnEl.innerHTML = `
+                    <div class="flex justify-between items-baseline mb-3 pb-2 border-b-2 brand-green-border">
+                        <h3 class="font-bold text-lg text-glow truncate pr-2">${columnName}</h3>
+                        ${funnelKey === 'prospects' ? `<span class="text-sm font-semibold brand-green-text flex-shrink-0">$${columnTotal.toLocaleString()}</span>` : ''}
+                    </div>
+                    <div class="card-list flex-grow overflow-y-auto pr-2">
+                        ${columnCards.map(card => createCardHTML(card, funnelKey)).join('')}
+                    </div>
+                    <button class="add-card-in-column mt-3 text-sm text-gray-400 hover:text-white transition-colors w-full text-left p-2 rounded-md hover:bg-gray-800">
+                        <i class="fas fa-plus mr-2"></i> Add contact...
+                    </button>
+                `;
+                boardElement.appendChild(columnEl);
+            });
+        }
+
+        function createCardHTML(card, funnelKey) {
+            return `
+                <div id="${card.id}" class="kanban-card bg-gray-800 p-3 mb-3 rounded-lg shadow-md cursor-pointer border-l-4 border-gray-700 hover:border-green-500" draggable="true" data-funnel="${funnelKey}" data-card-id="${card.id}">
+                    <div class="flex justify-between items-start">
+                        <h4 class="font-bold pr-2">${card.name}</h4>
+                        ${funnelKey === 'prospects' && card.dealValue ? `<span class="text-sm brand-green-text font-semibold flex-shrink-0">$${Number(card.dealValue).toLocaleString()}</span>` : ''}
+                    </div>
+                    <p class="text-sm text-gray-400 truncate">${card.package || '&nbsp;'}</p>
+                    <div class="mt-2 text-xs text-gray-500 flex justify-start items-center space-x-3">
+                        ${card.email ? `<span><i class="fas fa-envelope"></i></span>` : ''}
+                        ${card.phone ? `<span><i class="fas fa-phone"></i></span>` : ''}
+                        ${card.notes ? `<span><i class="fas fa-sticky-note"></i></span>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- EVENT HANDLERS & LOGIC ---
+        function switchFunnel(funnelKey) {
+            state.activeFunnel = funnelKey;
+            if (funnelKey === 'prospects') {
+                prospectsToggle.classList.add('brand-green-border', 'brand-green-text');
+                prospectsToggle.classList.remove('border-transparent', 'text-gray-500');
+                clientsToggle.classList.remove('brand-green-border', 'brand-green-text');
+                clientsToggle.classList.add('border-transparent', 'text-gray-500');
+                prospectsFunnelDiv.classList.remove('hidden');
+                clientsFunnelDiv.classList.add('hidden');
+            } else {
+                clientsToggle.classList.add('brand-green-border', 'brand-green-text');
+                clientsToggle.classList.remove('border-transparent', 'text-gray-500');
+                prospectsToggle.classList.remove('brand-green-border', 'brand-green-text');
+                prospectsToggle.classList.add('border-transparent', 'text-gray-500');
+                clientsFunnelDiv.classList.remove('hidden');
+                prospectsFunnelDiv.classList.add('hidden');
+            }
+        }
+        
+        function openModal(cardId = null, funnelKey = null, columnName = null) {
+            clientForm.reset();
+            modalTitle.textContent = cardId ? 'Edit Contact' : 'Add New Contact';
+            deleteClientBtn.classList.toggle('hidden', !cardId);
+
+            const funnel = funnelKey || state.activeFunnel;
+            document.getElementById('currentFunnel').value = funnel;
+
+            if (cardId) {
+                const card = state[funnel].cards[cardId];
+                document.getElementById('clientId').value = card.id;
+                document.getElementById('clientName').value = card.name;
+                document.getElementById('clientEmail').value = card.email || '';
+                document.getElementById('clientPhone').value = card.phone || '';
+                document.getElementById('clientPackage').value = card.package || '';
+                document.getElementById('dealValue').value = card.dealValue || '';
+                document.getElementById('clientNotes').value = card.notes || '';
+            } else {
+                 document.getElementById('clientId').value = '';
+            }
+            
+            clientModal.classList.remove('hidden');
+            setTimeout(() => clientModal.querySelector('div').classList.remove('scale-95', 'opacity-0'), 10);
+        }
+
+        function closeModal() {
+            clientModal.querySelector('div').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => clientModal.classList.add('hidden'), 200);
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('clientId').value;
+            const funnel = document.getElementById('currentFunnel').value;
+            const cardData = {
+                id: id || `card_${Date.now()}`,
+                name: document.getElementById('clientName').value,
+                email: document.getElementById('clientEmail').value,
+                phone: document.getElementById('clientPhone').value,
+                package: document.getElementById('clientPackage').value,
+                dealValue: document.getElementById('dealValue').value,
+                notes: document.getElementById('clientNotes').value,
+                column: id ? state[funnel].cards[id].column : state[funnel].columns[0]
+            };
+            
+            state[funnel].cards[cardData.id] = cardData;
+            await saveData();
+            closeModal();
+        }
+
+        async function handleDeleteClient() {
+             if (confirm("You're about to delete this contact forever. You sure about that?")) {
+                const id = document.getElementById('clientId').value;
+                const funnel = document.getElementById('currentFunnel').value;
+                delete state[funnel].cards[id];
+                await saveData();
+                closeModal();
+            }
+        }
+
+        // --- FUNNEL CUSTOMIZATION ---
+        function openCustomizeModal() {
+            renderCustomizeModalContent();
+            customizeModal.classList.remove('hidden');
+            setTimeout(() => customizeModal.querySelector('div').classList.remove('scale-95', 'opacity-0'), 10);
+        }
+
+        function closeCustomizeModal() {
+            customizeModal.querySelector('div').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => customizeModal.classList.add('hidden'), 200);
+        }
+
+        function renderCustomizeModalContent() {
+            const contentDiv = document.getElementById('customizeFunnelContent');
+            contentDiv.innerHTML = `
+                <div class="space-y-6">
+                    ${createFunnelEditorHTML('prospects', 'Prospects Funnel')}
+                    ${createFunnelEditorHTML('clients', 'Clients Funnel')}
+                </div>
+            `;
+            attachCustomizeListeners();
+        }
+
+        function createFunnelEditorHTML(funnelKey, title) {
+            return `
+                <div>
+                    <h3 class="text-xl font-semibold mb-3 border-b border-gray-700 pb-2">${title}</h3>
+                    <div id="${funnelKey}ColumnsEditor" class="space-y-2">
+                        ${state[funnelKey].columns.map((col, index) => `
+                            <div class="flex items-center space-x-2">
+                                <i class="fas fa-grip-vertical text-gray-500 cursor-move"></i>
+                                <input type="text" value="${col}" data-funnel="${funnelKey}" data-index="${index}" class="flex-grow bg-gray-800 border-gray-700 rounded-md p-2 text-white">
+                                <button data-funnel="${funnelKey}" data-index="${index}" class="delete-column-btn text-red-500 hover:text-red-400"><i class="fas fa-trash"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button data-funnel="${funnelKey}" class="add-column-btn mt-3 text-sm brand-green-text hover:text-green-400"><i class="fas fa-plus mr-1"></i> Add Stage</button>
+                </div>
+            `;
+        }
+        
+        function attachCustomizeListeners() {
+            document.querySelectorAll('.add-column-btn').forEach(btn => btn.addEventListener('click', handleAddColumn));
+            document.querySelectorAll('input[data-funnel]').forEach(input => input.addEventListener('change', handleRenameColumn));
+            document.querySelectorAll('.delete-column-btn').forEach(btn => btn.addEventListener('click', handleDeleteColumn));
+        }
+
+        async function handleAddColumn(e) {
+            const funnelKey = e.target.dataset.funnel;
+            const newName = prompt("Enter new stage name:", "New Stage");
+            if (newName && newName.trim() !== "") {
+                state[funnelKey].columns.push(newName.trim());
+                await saveData();
+                renderCustomizeModalContent();
+            }
+        }
+        
+        async function handleRenameColumn(e) {
+            const { funnel, index } = e.target.dataset;
+            const oldName = state[funnel].columns[index];
+            const newName = e.target.value;
+            
+            if (newName && newName.trim() !== "" && oldName !== newName) {
+                state[funnel].columns[index] = newName.trim();
+                // Update cards in that column
+                Object.values(state[funnel].cards).forEach(card => {
+                    if (card.column === oldName) {
+                        card.column = newName.trim();
+                    }
+                });
+                await saveData();
+                renderCustomizeModalContent();
+            } else {
+                e.target.value = oldName; // revert if empty or unchanged
+            }
+        }
+
+        async function handleDeleteColumn(e) {
+            const btn = e.target.closest('button');
+            const { funnel, index } = btn.dataset;
+            const columnName = state[funnel].columns[parseInt(index)];
+            
+            if(confirm(`This will delete the "${columnName}" stage and ALL contacts within it. Are you absolutely sure?`)) {
+                // Filter out cards in the deleted column
+                const cardsToKeep = {};
+                Object.values(state[funnel].cards).forEach(card => {
+                    if (card.column !== columnName) {
+                        cardsToKeep[card.id] = card;
+                    }
+                });
+                state[funnel].cards = cardsToKeep;
+                
+                // Remove the column
+                state[funnel].columns.splice(index, 1);
+                
+                await saveData();
+                renderCustomizeModalContent();
+            }
+        }
+
+
+        // --- DRAG AND DROP ---
+        function attachEventListeners() {
+            // Card click for editing
+            document.querySelectorAll('.kanban-card').forEach(card => {
+                card.addEventListener('click', e => {
+                    const cardEl = e.target.closest('.kanban-card');
+                    openModal(cardEl.dataset.cardId, cardEl.dataset.funnel);
+                });
+            });
+
+            // "Add Contact" in column
+            document.querySelectorAll('.add-card-in-column').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    const columnEl = e.target.closest('.kanban-column');
+                    const {funnel, columnName} = columnEl.dataset;
+                    openModal(null, funnel, columnName);
+                });
+            });
+
+            // Drag and drop
+            document.querySelectorAll('.kanban-card').forEach(card => {
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+            });
+
+            document.querySelectorAll('.kanban-column').forEach(column => {
+                column.addEventListener('dragover', handleDragOver);
+                column.addEventListener('dragleave', handleDragLeave);
+                column.addEventListener('drop', handleDrop);
+            });
+        }
+        
+        function handleDragStart(e) {
+            const card = e.target.closest('.kanban-card');
+            state.draggedCardId = card.id;
+            setTimeout(() => card.classList.add('dragging'), 0);
+        }
+
+        function handleDragEnd(e) {
+            const card = e.target.closest('.kanban-card');
+            if (card) {
+                card.classList.remove('dragging');
+            }
+            state.draggedCardId = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            const column = e.target.closest('.kanban-column');
+            if (column) {
+                column.classList.add('drag-over');
+            }
+        }
+
+        function handleDragLeave(e) {
+            const column = e.target.closest('.kanban-column');
+            if (column) {
+                column.classList.remove('drag-over');
+            }
+        }
+
+        async function handleDrop(e) {
+            e.preventDefault();
+            const column = e.target.closest('.kanban-column');
+            if (column && state.draggedCardId) {
+                column.classList.remove('drag-over');
+                const { funnel, columnName } = column.dataset;
+                const card = state[funnel].cards[state.draggedCardId];
+                if (card && card.column !== columnName) {
+                    card.column = columnName;
+                    await saveData();
+                }
+            }
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            prospectsToggle.addEventListener('click', () => switchFunnel('prospects'));
+            clientsToggle.addEventListener('click', () => switchFunnel('clients'));
+            addClientBtn.addEventListener('click', () => openModal());
+            closeModalBtn.addEventListener('click', closeModal);
+            clientForm.addEventListener('submit', handleFormSubmit);
+            deleteClientBtn.addEventListener('click', handleDeleteClient);
+            customizeFunnelBtn.addEventListener('click', openCustomizeModal);
+            closeCustomizeModalBtn.addEventListener('click', closeCustomizeModal);
+            
+            initializeFirebase();
+        });
+
+    </script>
+</body>
+</html>
+
+
